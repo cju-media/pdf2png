@@ -1,0 +1,9 @@
+node_modules/
+test.pdf
+create_pdf.py
+playwright.config.ts
+package.json
+package-lock.json
+playwright-report/
+server.log
+test-results/

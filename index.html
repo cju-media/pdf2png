@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to PNG Zip Converter</title>
+    <!-- Include JSZip -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Include FileSaver -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <!-- Include PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        // Specify the worker src
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    </script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        #status {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>PDF to PNG Zip Converter</h1>
+    <p>Select a PDF file to convert its pages to individual PNGs and download them as a zip file.</p>
+
+    <input type="file" id="pdfInput" accept="application/pdf" />
+    <button id="convertBtn">Convert and Download</button>
+
+    <div id="status"></div>
+
+    <script>
+        document.getElementById('convertBtn').addEventListener('click', async () => {
+            const fileInput = document.getElementById('pdfInput');
+            const statusDiv = document.getElementById('status');
+
+            if (fileInput.files.length === 0) {
+                statusDiv.innerText = 'Please select a PDF file first.';
+                return;
+            }
+
+            const file = fileInput.files[0];
+            statusDiv.innerText = 'Reading PDF...';
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const numPages = pdf.numPages;
+                statusDiv.innerText = `PDF loaded with ${numPages} pages. Starting conversion...`;
+
+                const zip = new JSZip();
+
+                for (let i = 1; i <= numPages; i++) {
+                    statusDiv.innerText = `Converting page ${i} of ${numPages}...`;
+                    const page = await pdf.getPage(i);
+                    const scale = 2; // Increase scale for better resolution
+                    const viewport = page.getViewport({ scale: scale });
+
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+
+                    const renderContext = {
+                        canvasContext: context,
+                        viewport: viewport
+                    };
+
+                    await page.render(renderContext).promise;
+
+                    // Convert canvas to blob
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+                    // Add to zip
+                    zip.file(`slide${i}.png`, blob);
+                }
+
+                statusDiv.innerText = 'Generating zip file...';
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+
+                statusDiv.innerText = 'Downloading zip file...';
+                saveAs(zipBlob, 'slides.zip');
+
+                statusDiv.innerText = 'Done!';
+
+            } catch (error) {
+                console.error(error);
+                statusDiv.innerText = 'An error occurred during conversion: ' + error.message;
+            }
+        });
+    </script>
+</body>
+</html>
